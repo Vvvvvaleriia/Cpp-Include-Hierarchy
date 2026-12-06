@@ -43,15 +43,15 @@ class Analysis:
             self.includes[file_name] = self.parse(file_name)
 
     def parse(self, file_name: str) -> list[dict[str, str]]:
-        #file_bytes = (self.folder / file_name).read_bytes()
-        #is_utf16 = file_bytes[:2] == b"\xff\xfe"
-
-        #if is_utf16:
-        #    source_code = file_bytes.decode("utf-16")
-        #else:
-        #    source_code = file_bytes.decode("utf-8")
-
-        source_code = (self.folder / file_name).read_text(encoding="utf-8")
+        file_bytes = (self.folder / file_name).read_bytes()
+        
+        if file_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+            source_code = file_bytes.decode("utf-16")
+        else:
+            try:
+                source_code = file_bytes.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                source_code = file_bytes.decode("cp1251")
 
         source_code = re.sub(r"/\*.*?\*/", "", source_code, flags=re.DOTALL)
         source_code = re.sub(r"//.*$", "", source_code, flags=re.MULTILINE)
