@@ -20,8 +20,10 @@ class Node:
 class Edge:
     source: str
     target: str
+
     cycle: bool = False
     side_route: bool = False
+
     start_x: float = 0
     end_x: float = 0
     label_index: int = 0
@@ -41,19 +43,21 @@ class Analysis:
             self.includes[file_name] = self.parse(file_name)
 
     def parse(self, file_name: str) -> list[dict[str, str]]:
-        file_bytes = (self.folder / file_name).read_bytes()
-        is_utf16 = file_bytes[:2] == b"\xff\xfe"
+        #file_bytes = (self.folder / file_name).read_bytes()
+        #is_utf16 = file_bytes[:2] == b"\xff\xfe"
 
-        if is_utf16:
-            source_code = file_bytes.decode("utf-16")
-        else:
-            source_code = file_bytes.decode("latin-1")
+        #if is_utf16:
+        #    source_code = file_bytes.decode("utf-16")
+        #else:
+        #    source_code = file_bytes.decode("utf-8")
+
+        source_code = (self.folder / file_name).read_text(encoding="utf-8")
 
         source_code = re.sub(r"/\*.*?\*/", "", source_code, flags=re.DOTALL)
         source_code = re.sub(r"//.*$", "", source_code, flags=re.MULTILINE)
 
         include_pattern = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)
-
+        
         includes = []
 
         for match in include_pattern.finditer(source_code):
@@ -80,6 +84,7 @@ class Analysis:
 
         all_files = list(self.files.values())
         root_files = [f for f in all_files if f not in included_files]
+        
         return root_files if root_files else all_files
     
     def build_graph(self, root_names=None):
@@ -98,7 +103,8 @@ class Analysis:
         def collect(file_name):
             if file_name in nodes:
                 return
-            node = add_node(file_name, file_name, False)
+            
+            node: Node = add_node(file_name, file_name, False)
 
             for include in self.includes[file_name]:
                 node.directives.append(include["directive"])
@@ -124,8 +130,9 @@ class Analysis:
 
         return {"nodes": list(nodes.values()), "edges": edges}
     
-    def assign_levels(self, nodes, edges):
-        outgoing = {}
+    def assign_levels(self, nodes: dict[str, Node], edges: list[Edge]):
+        outgoing: dict[str, list[Edge]] = {}
+
         for edge in edges:
             outgoing.setdefault(edge.source, []).append(edge)
 
@@ -136,6 +143,7 @@ class Analysis:
 
             if state.get(key) == "done":
                 return node.level
+            
             state[key] = "visiting"
 
             level = 0
@@ -144,6 +152,7 @@ class Analysis:
                 if state.get(edge.target) == "visiting":
                     edge.cycle = True
                     continue
+
                 level = max(level, visit(edge.target) + 1)
 
             node.level = level
@@ -152,5 +161,3 @@ class Analysis:
         
         for key in nodes:
             visit(key)
-
-
