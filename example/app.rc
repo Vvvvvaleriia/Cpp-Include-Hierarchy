@@ -1,4 +1,3 @@
 #include "resource.h"
-#include "window.h"
 
 IDI_ICON ICON "app.ico"
