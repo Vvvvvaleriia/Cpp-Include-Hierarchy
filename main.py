@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMessageBox, QScrollArea)
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox, QScrollArea, QLabel
 from PySide6.QtGui import QPalette, QColor
 from analysis import Analysis
 from viewer import GraphView
@@ -25,9 +25,9 @@ class MainWindow(QMainWindow):
         viewport.setPalette(palette)
         self.scroll_area.setFrameShape(QScrollArea.Shape.NoFrame) 
 
-        self.statusBar().showMessage(
-            "Файл → Відкрити... — виберіть головний файл або папку проекту"
-        )
+        self.status_message = "Файл → Відкрити... — виберіть головний файл або папку проекту"
+        self.status_label = QLabel(self.status_message)
+        self.statusBar().addPermanentWidget(self.status_label, 1)
 
         self.create_menu()
 
@@ -94,9 +94,9 @@ class MainWindow(QMainWindow):
             graph = analysis.build_graph(root_names)
             self.graph_view.show_graph(graph)
             
-            self.statusBar().showMessage(
-                f"{folder}  —  файлів: {len(analysis.files)}"
-            )
+            self.status_message = f"{folder}  —  файлів: {len(analysis.files)}"
+            self.status_label.setText(self.status_message)
+
         except Exception as error:
             QMessageBox.critical(self, "Помилка", str(error))
 
