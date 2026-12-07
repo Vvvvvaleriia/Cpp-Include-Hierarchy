@@ -26,7 +26,7 @@ class Edge:
 
     start_x: float = 0
     end_x: float = 0
-    label_index: int = 0
+    end_index: int = 0
 
 class Analysis:
     def __init__(self, folder):

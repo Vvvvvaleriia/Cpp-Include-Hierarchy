@@ -24,15 +24,14 @@ class GraphView(QWidget):
         self.title_font = QFont("Segoe UI")
         self.title_font.setPixelSize(14)
         self.title_font.setBold(True)
-        self.label_font = QFont("Segoe UI")
-        self.label_font.setPixelSize(12)
 
         self.line_h = 18
         self.padding = 8
-        self.gap_x = 40
-        self.gap_y = 70
-        self.margin = 20
-        self.side_space = 80
+        self.padding_x = 20
+        self.gap_x = 70
+        self.gap_y = 100
+        self.margin = 30
+        self.side_space = 120
 
         self.setAutoFillBackground(True)
         palette = self.palette()
@@ -80,7 +79,7 @@ class GraphView(QWidget):
         for directive in node.directives:
             text_width = max(text_width, normal_metrics.horizontalAdvance(directive))
 
-        node.w = text_width + self.padding * 2
+        node.w = text_width + self.padding_x * 2
         node.h = (len(node.directives) + 1) * self.line_h + self.padding * 2
 
     def layout_graph(self, graph: GraphData):
@@ -163,9 +162,9 @@ class GraphView(QWidget):
                     x = node.x + node.w * (i + 1) / (len(edges) + 1)
                     setattr(edge, field_name, x)
 
-                    if field_name == "start_x":
-                        edge.label_index = i
-
+                    if field_name == "end_x":
+                        edge.end_index = i
+                    
         spread(top_ports, lambda edge: edge.source, "start_x")
         spread(bottom_ports, lambda edge: edge.target, "end_x")
 
@@ -175,11 +174,23 @@ class GraphView(QWidget):
         start_y = included.y
         end_y = includer.y + includer.h
 
-        low_y = included.y - self.gap_y * 0.3
-        high_y = includer.row_bottom + self.gap_y * 0.3
+        if abs(start_x - end_x) < 15:
+            return [(start_x, start_y), (start_x, end_y)]
+
+        high_y = includer.row_bottom + self.gap_y * 0.3 + edge.end_index * 5
         channel_x = self.find_channel(start_x, end_x, includer, included)
 
-        points = [
+        if channel_x == start_x:
+            return [
+            (start_x, start_y),
+            (start_x, high_y),
+            (end_x, high_y),
+            (end_x, end_y),
+        ]
+        
+        low_y = included.y - self.gap_y * 0.3
+        channel_x += edge.end_index * 6
+        return [
             (start_x, start_y),
             (start_x, low_y),
             (channel_x, low_y),
@@ -187,10 +198,6 @@ class GraphView(QWidget):
             (end_x, high_y),
             (end_x, end_y),
         ]
-
-        label_pos = (start_x + 4, (start_y + low_y) / 2 - edge.label_index * 16)
-        
-        return points, label_pos
     
     def find_channel(self, start_x, end_x, includer, included):
         blockers = [
@@ -236,8 +243,8 @@ class GraphView(QWidget):
         end_y = includer.y + includer.h / 2
 
         points = [(start_x, start_y), (out_x, start_y), (out_x, end_y), (end_x, end_y)]
-        label_pos = (out_x + 4, (start_y + end_y) / 2)
-        return points, label_pos
+
+        return points
     
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -273,7 +280,7 @@ class GraphView(QWidget):
         painter.drawRect(QRectF(node.x, node.y, node.w, node.h))
 
         painter.setPen(QPen(Qt.GlobalColor.black))
-        text_x = node.x + self.padding
+        text_x = node.x + self.padding_x
 
         painter.setFont(self.title_font)
         self.draw_text_line(painter, self.label(node), text_x, node.y + self.padding)
@@ -296,9 +303,9 @@ class GraphView(QWidget):
             return
 
         if edge.side_route:
-            points, label_pos = self.side_route(includer, included)
+            points = self.side_route(includer, included)
         else:
-            points, label_pos = self.route_up(edge, includer, included)
+            points = self.route_up(edge, includer, included)
 
         color = QColor("#dd3333") if edge.cycle else QColor("#888888")
         pen = QPen(color, 1.5)
@@ -311,7 +318,6 @@ class GraphView(QWidget):
         painter.drawPolyline(QPolygonF([QPointF(x, y) for x, y in points]))
 
         self.draw_arrow_head(painter, points[-2], points[-1], color)
-        self.draw_label(painter, "#include", label_pos[0], label_pos[1])
 
     def draw_arrow_head(self, painter: QPainter, from_point, to_point, color):
         angle = math.atan2(to_point[1] - from_point[1], to_point[0] - from_point[0])
@@ -332,14 +338,3 @@ class GraphView(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(color))
         painter.drawPolygon(head)
-
-    def draw_label(self, painter: QPainter, text, x, y):
-        painter.setFont(self.label_font)
-        width = QFontMetricsF(self.label_font).horizontalAdvance(text)
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(Qt.GlobalColor.white))  
-        painter.drawRect(QRectF(x - 2, y - 8, width + 4, 16))
-
-        painter.setPen(QPen(QColor("#2a5bd7")))
-        painter.drawText(QRectF(x, y - 8, width + 4, 16), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
